@@ -153,17 +153,17 @@ class SplitSmartApp:
         print("="*60)
         print("ADD EXPENSE")
         print("="*60)
-        
+
         if not self.__groups:
             print("\n❌ No groups available. Please create a group first (Option 2).")
             return
-        
+
         # Select group (if multiple groups exist)
         if len(self.__groups) > 1:
             print("\n--- Available Groups ---")
             for i, group in enumerate(self.__groups, 1):
                 print(f"  {i}. {group}")
-            
+
             try:
                 group_idx = int(input("\nSelect group number: ").strip()) - 1
                 group = self.__groups[group_idx]
@@ -172,56 +172,58 @@ class SplitSmartApp:
                 return
         else:
             group = self.__groups[0]
-        
+
         self.__current_group = group
         print(f"\nUsing group: {group.get_name()}")
-        
+
         members = group.get_members()
-        
+
         if len(members) < 2:
             print("\n❌ Group needs at least 2 members to split expenses.")
             return
-        
+
         try:
             # Get expense details
             print("\n--- Expense Details ---")
             description = input("Description (e.g., 'Dinner at restaurant'): ").strip()
             amount = float(input("Total amount (₹): ").strip())
-            
+
             # Select who paid
             print("\n--- Who Paid? ---")
             for i, member in enumerate(members, 1):
                 print(f"  {i}. {member.get_name()}")
-            
+
             payer_idx = int(input("\nSelect payer number: ").strip()) - 1
-            
+
             if payer_idx < 0 or payer_idx >= len(members):
                 print("\n❌ Invalid payer selection.")
                 return
-            
+
             paid_by = members[payer_idx]
-            
+
             # Create expense
             expense = Expense(description, amount, paid_by)
-            
+
             # Select split type
             print("\n--- Split Type ---")
             print("  1. Equal (divide equally)")
             print("  2. Unequal (specific amounts for each person)")
             print("  3. Percentage (by percentages)")
             print("  4. Shares (by ratios like 1:2:3)")
-            
+
             split_choice = input("\nSelect split type (1-4): ").strip()
-            
+
             # Calculate splits based on chosen strategy
             splits = None
-            
+            strategy = None
+            strategy_params = None  # store raw user inputs for traceability
+
             if split_choice == '1':
                 # EQUAL SPLIT
                 strategy = EqualSplitStrategy()
                 splits = strategy.calculate_splits(amount, members)
                 print("\n✓ Split equally among all members")
-            
+
             elif split_choice == '2':
                 # UNEQUAL SPLIT
                 print("\n--- Enter Amount for Each Person ---")
@@ -229,11 +231,11 @@ class SplitSmartApp:
                 for member in members:
                     amt = float(input(f"  {member.get_name()}: ₹").strip())
                     data[member.get_name()] = amt
-                
                 strategy = UnequalSplitStrategy()
                 splits = strategy.calculate_splits(amount, members, data)
+                strategy_params = data
                 print("\n✓ Unequal split applied")
-            
+
             elif split_choice == '3':
                 # PERCENTAGE SPLIT
                 print("\n--- Enter Percentage for Each Person ---")
@@ -242,11 +244,11 @@ class SplitSmartApp:
                 for member in members:
                     pct = float(input(f"  {member.get_name()}: ").strip())
                     data[member.get_name()] = pct
-                
                 strategy = PercentageSplitStrategy()
                 splits = strategy.calculate_splits(amount, members, data)
+                strategy_params = data
                 print("\n✓ Percentage split applied")
-            
+
             elif split_choice == '4':
                 # SHARES SPLIT
                 print("\n--- Enter Shares for Each Person ---")
@@ -255,32 +257,41 @@ class SplitSmartApp:
                 for member in members:
                     shares = float(input(f"  {member.get_name()}: ").strip())
                     data[member.get_name()] = shares
-                
                 strategy = SharesSplitStrategy()
                 splits = strategy.calculate_splits(amount, members, data)
+                strategy_params = data
                 print("\n✓ Shares split applied")
-            
+
             else:
                 print("\n❌ Invalid split type.")
                 return
-            
+
+            # NEW: persist strategy on the expense (plus raw params)
+            expense.set_strategy(strategy)
+
             # Set splits and add expense to group
             expense.set_splits(splits)
             group.add_expense(expense)
-            
+
             # Update debts using DebtManager
             self.__debt_manager.update_debts(group, expense)
-            
+
             # Display success
             print(f"\n✓ SUCCESS: Expense '{description}' recorded!")
             print(f"  Total: ₹{amount:.2f}")
             print(f"  Paid by: {paid_by.get_name()}")
+            if expense.get_strategy_name():
+                print(f"  Strategy: {expense.get_strategy_name()}")
+            if expense.get_strategy_params():
+                print(f"  Strategy params: {expense.get_strategy_params()}")
+
             print("\n--- Splits ---")
             for split in splits:
                 print(f"  {split}")
-            
+
         except (ValueError, IndexError) as e:
             print(f"\n❌ ERROR: {e}")
+
     
     def __view_debts(self):
         """View current debts in the group"""
