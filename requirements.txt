@@ -1,0 +1,2 @@
+# Minimal; extend as needed
+click>=8.1.7
